@@ -52,7 +52,14 @@ def chat(body:Chat):
     except AuthenticationError: raise HTTPException(503,'API key rejected. Check backend/.env.')
     except RateLimitError: raise HTTPException(429,'API quota or rate limit reached. Check billing or retry later.')
     except APITimeoutError: raise HTTPException(504,'Request timed out. Please retry.')
-    except (APIError,ValueError,TypeError): raise HTTPException(502,'Could not obtain a valid AI reply. Please retry.')
+    
+        except APIError as e:
+            print(f"OpenAI error: {type(e).__name__}, status={getattr(e, 'status_code', None)}, code={getattr(e, 'code', None)}", flush=True)
+            raise HTTPException(502, "OpenAI API request failed. Check Render logs.")
+        except (ValueError, TypeError) as e:
+            print(f"Response validation error: {type(e).__name__}", flush=True)
+            raise HTTPException(502, "Invalid AI response format.")
+
     if PRIVATE.search(reply): reply='I can help with your task without personal details. Please describe only the work you need to do.'
     latency=round((time.perf_counter()-start)*1000)
     with db() as c:
